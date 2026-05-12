@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>USA 3D Parallax Poster</title>
+    <style>
+        :root {
+            --transition-speed: 0.15s;
+            --accent-glow: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%;
+            background: #000;
+            font-family: 'Inter', sans-serif;
+            color: #fff;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 60px; /* Увеличили зазор, чтобы карточки не бились углами */
+            width: 85vw;
+            height: 85vh;
+            perspective: 2000px; /* Увеличили перспективу для более мягкого наклона */
+            /* ВАЖНО: позволяем карточкам выходить за пределы сетки */
+            overflow: visible; 
+        }
+
+        .section {
+            position: relative;
+            background: #0a0a0a;
+            border-radius: 40px;
+            border: 1px solid rgba(255,255,255,0.1);
+            
+            /* ГЛАВНОЕ ИСПРАВЛЕНИЕ: убираем обрезку углов при наклоне */
+            overflow: visible; 
+            
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform-style: preserve-3d;
+            transition: transform var(--transition-speed) ease-out, box-shadow 0.3s;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            /* Подсказка браузеру для плавной отрисовки */
+            will-change: transform; 
+        }
+
+        /* Эффект блика */
+        .glare {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at var(--x) var(--y), rgba(255,255,255,0.15) 0%, rgba(255,255,255,0) 60%);
+            z-index: 4;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            /* Скругляем блик, так как родитель теперь не скрывает лишнее */
+            border-radius: 40px; 
+        }
+        .section:hover .glare { opacity: 1; }
+
+        .section-bg {
+            position: absolute;
+            /* Картинка теперь строго по размеру карточки */
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-size: cover;
+            background-position: center;
+            z-index: 1;
+            opacity: 0;
+            filter: blur(25px);
+            /* Скругляем саму картинку, чтобы она не была квадратом */
+            border-radius: 40px; 
+            transition: opacity 0.5s, filter 0.5s, transform 0.1s ease-out;
+            pointer-events: none;
+        }
+
+        .section:hover .section-bg {
+            opacity: 0.6;
+            filter: blur(15px);
+        }
+
+        .section.active .section-bg {
+            opacity: 1;
+            filter: blur(0px);
+            transform: scale(1) !important;
+        }
+
+        .content {
+            position: relative;
+            z-index: 3;
+            text-align: center;
+            padding: 40px;
+            max-width: 380px;
+            pointer-events: none;
+            transform: translateZ(80px); /* Текст парит еще выше */
+            transition: opacity 0.4s, transform 0.4s;
+        }
+
+        .section.active .content {
+            opacity: 0;
+            transform: translateZ(0) scale(0.8);
+        }
+
+        h2 { font-size: 2rem; text-transform: uppercase; letter-spacing: 8px; margin-bottom: 20px; }
+        p { font-size: 1rem; color: #ccc; line-height: 1.6; }
+
+        /* Блюр соседей */
+        .grid-container:has(.section:hover) .section:not(:hover) {
+            filter: blur(8px) brightness(0.4);
+            transform: scale(0.96) !important;
+        }
+
+        /* Ссылки на картинки */
+        .img-1 { background-image: url('https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Flag_of_the_United_States_%28DDD-F-416E_specifications%29.svg/1920px-Flag_of_the_United_States_%28DDD-F-416E_specifications%29.svg.png'); }
+        .img-2 { background-image: url('https://hips.hearstapps.com/hmg-prod/images/apple-iphone-17-group-001-68cacd4eb0920.jpg?crop=0.713xw:0.950xh;0.136xw,0.0317xh&resize=1200:*'); }
+        .img-3 { background-image: url('https://www.primaverakitchen.com/wp-content/uploads/2024/08/Hamburger-Recipe-7.jpg'); }
+        .img-4 { background-image: url('https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Hollywood_Sign_%28Zuschnitt%29.jpg/1280px-Hollywood_Sign_%28Zuschnitt%29.jpg'); }
+    </style>
+</head>
+<body>
+
+    <div class="grid-container" id="poster-grid"></div>
+
+    <!-- Подключаем данные из внешнего файла data.js -->
+    <script src="data.js"></script>
+
+    <script>
+        const grid = document.getElementById('poster-grid');
+        
+        if (typeof posterData !== 'undefined') {
+            posterData.forEach(item => {
+                const section = document.createElement('div');
+                section.className = 'section';
+                section.innerHTML = `
+                    <div class="glare"></div>
+                    <div class="section-bg ${item.imgClass}"></div>
+                    <div class="content">
+                        <h2>${item.title}</h2>
+                        <p>${item.desc}</p>
+                    </div>
+                `;
+
+                section.addEventListener('mousemove', (e) => {
+                    if (section.classList.contains('active')) return;
+
+                    const rect = section.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+
+                    section.style.setProperty('--x', `${x}px`);
+                    section.style.setProperty('--y', `${y}px`);
+
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    const rotateX = (centerY - y) / 12;
+                    const rotateY = (x - centerX) / 12;
+
+                    section.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+                    
+                    const bg = section.querySelector('.section-bg');
+                    bg.style.transform = `translateX(${rotateY * -2}px) translateY(${rotateX * 2}px) scale(1.1)`;
+                });
+
+                section.addEventListener('mouseleave', () => {
+                    section.style.transform = `rotateX(0deg) rotateY(0deg)`;
+                    const bg = section.querySelector('.section-bg');
+                    bg.style.transform = `translateX(0) translateY(0) scale(1)`;
+                });
+
+                section.addEventListener('click', () => {
+                    const wasActive = section.classList.contains('active');
+                    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+                    if (!wasActive) section.classList.add('active');
+                    section.style.transform = `rotateX(0deg) rotateY(0deg)`;
+                });
+
+                section.addEventListener('mouseenter', () => {
+                    if (!section.classList.contains('active')) {
+                        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+                    }
+                });
+
+                grid.appendChild(section);
+            });
+        }
+    </script>
+</body>
+</html>
