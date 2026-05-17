@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Домашние Таймеры</title>
+    <style>
+        :root {
+            --bg-color: #121214;
+            --card-bg: #1a1a1e;
+            --accent: #4ade80;
+            --danger: #f87171;
+            --primary: #3b82f6;
+            --item-h: 45px; 
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif; 
+            background: var(--bg-color); 
+            color: #fff; 
+            padding: 20px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        h2 { color: var(--accent); margin-bottom: 20px; font-weight: 600; }
+        
+        .box { 
+            background: var(--card-bg); 
+            padding: 25px; 
+            border-radius: 20px; 
+            width: 100%;
+            max-width: 360px; 
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            border: 1px solid #2a2a30;
+            box-sizing: border-box;
+        }
+
+        /* --- СТИЛЬ КОЛЕСА (IPHONE PICKER) --- */
+        .picker-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #111113;
+            border-radius: 16px;
+            height: 135px; 
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 25px;
+            border: 1px solid #252529;
+        }
+
+        .picker-container::before, .picker-container::after {
+            content: '';
+            position: absolute;
+            left: 0; right: 0; height: var(--item-h);
+            z-index: 2; pointer-events: none;
+        }
+        .picker-container::before {
+            top: 0; background: linear-gradient(to bottom, rgba(17,17,19,0.95), rgba(17,17,19,0));
+        }
+        .picker-container::after {
+            bottom: 0; background: linear-gradient(to top, rgba(17,17,19,0.95), rgba(17,17,19,0));
+        }
+
+        .selection-indicator {
+            position: absolute;
+            left: 10px; right: 10px;
+            top: var(--item-h);
+            height: var(--item-h);
+            border-top: 1px solid rgba(255,255,255,0.08);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .wheel-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 50%;
+            height: 100%;
+            position: relative;
+        }
+
+        .wheel {
+            height: 100%;
+            width: 70px;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none;
+            z-index: 1;
+        }
+        .wheel::-webkit-scrollbar { display: none; }
+
+        .wheel-spacer {
+            height: var(--item-h);
+            pointer-events: none;
+        }
+
+        .wheel-item {
+            height: var(--item-h);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            font-weight: 500;
+            scroll-snap-align: center;
+            color: #666; 
+            cursor: pointer;
+            transition: color 0.1s, transform 0.1s;
+        }
+
+        .wheel-label {
+            font-size: 15px;
+            color: #888;
+            margin-left: 5px;
+            pointer-events: none;
+        }
+
+        /* --- СЛАЙДЕР ГРОМКОСТИ --- */
+        .volume-box {
+            background: #111113;
+            padding: 15px;
+            border-radius: 14px;
+            margin-bottom: 25px;
+            border: 1px solid #252529;
+            cursor: pointer;
+        }
+        
+        .volume-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 10px;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            margin: 10px 0;
+        }
+        
+        input[type="range"]:focus { outline: none; }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            background: #252529;
+            border-radius: 3px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 26px;
+            width: 26px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 0 15px rgba(74, 222, 128, 0.7);
+            transition: transform 0.1s, background-color 0.1s, box-shadow 0.1s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.3);
+            background: #ffffff; 
+            box-shadow: 0 0 20px #ffffff;
+        }
+
+        select, .btn-start {
+            width: 100%;
+            padding: 12px;
+            background: #252529;
+            color: #fff;
+            border: 1px solid #333;
+            border-radius: 12px;
+            font-size: 16px;
+            outline: none;
+            box-sizing: border-box;
+            margin-bottom: 15px;
+        }
+
+        .btn-start {
+            background: var(--accent);
+            color: #000;
+            font-weight: bold;
+            margin-bottom: 0;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(74, 222, 128, 0.2);
+        }
+
+        #list { width: 100%; max-width: 360px; margin-top: 20px; }
+        
+        .timer-card { 
+            background: var(--card-bg); 
+            padding: 15px 20px; 
+            margin: 12px 0; 
+            border-radius: 16px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            border-left: 5px solid var(--accent);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        
+        .t-time { font-size: 26px; font-weight: bold; font-variant-numeric: tabular-nums; }
+        
+        .btn-del { 
+            background: var(--danger); 
+            color: #fff; 
+            border: none; 
+            padding: 8px 14px; 
+            border-radius: 8px; 
+            font-weight: bold; 
+            cursor: pointer; 
+        }
+
+        .timer-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sound-picker-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .btn-sound-select {
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .btn-sound-select:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .native-sound-select {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+            margin: 0;
+            padding: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Домашние Таймеры</h2>
+
+    <div class="box">
+        <div class="picker-container">
+            <div class="selection-indicator"></div>
+            
+            <div class="wheel-wrapper">
+                <div class="wheel" id="wheel-m"></div>
+                <span class="wheel-label">мин</span>
+            </div>
+
+            <div class="wheel-wrapper">
+                <div class="wheel" id="wheel-s"></div>
+                <span class="wheel-label">сек</span>
+            </div>
+        </div>
+
+        <select id="sound">
+            <option value="1">🎵 Мягкое пиканье</option>
+            <option value="2">🔔 Нежный колокольчик</option>
+            <option value="3">🎹 Спокойное фортепиано</option>
+            <option value="4">🧘 Дзен Пульс</option>
+        </select>
+
+        <div class="volume-box" id="volume-area">
+            <div class="volume-label">
+                <span>Громкость</span>
+                <span id="vol-txt">50%</span>
+            </div>
+            <input type="range" id="vol" min="0" max="1" step="0.05" value="0.5">
+        </div>
+
+        <button class="btn-start" id="start">ЗАПУСТИТЬ ТАЙМЕР</button>
+    </div>
+
+    <div id="list"></div>
+
+<script>
+    let audioCtx = null;
+    const itemH = 45; 
+
+    // Соответствие ID звука и его иконки
+    const soundIcons = {
+        '1': '🎵',
+        '2': '🔔',
+        '3': '🎹',
+        '4': '🧘'
+    };
+
+    // Строка опций для создания селектора внутри карточек работающих таймеров
+    const soundOptionsHTML = `
+        <option value="1">🎵 Мягкое пиканье</option>
+        <option value="2">🔔 Нежный колокольчик</option>
+        <option value="3">🎹 Спокойное фортепиано</option>
+        <option value="4">🧘 Дзен Пульс</option>
+    `;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
+
+    function fillWheel(id, max) {
+        const wheel = document.getElementById(id);
+        wheel.dataset.targetIdx = 0; 
+        
+        const topSpacer = document.createElement('div');
+        topSpacer.className = 'wheel-spacer';
+        wheel.appendChild(topSpacer);
+        
+        for(let i = 0; i <= max; i++) {
+            const item = document.createElement('div');
+            item.className = 'wheel-item';
+            item.textContent = i < 10 ? '0' + i : i;
+            
+            item.addEventListener('click', () => {
+                wheel.dataset.targetIdx = i;
+                wheel.scrollTo({ top: i * itemH, behavior: 'smooth' });
+            });
+            
+            wheel.appendChild(item);
+        }
+        
+        const bottomSpacer = document.createElement('div');
+        bottomSpacer.className = 'wheel-spacer';
+        wheel.appendChild(bottomSpacer);
+        
+        wheel.addEventListener('scroll', () => updateVisuals(wheel));
+        
+        wheel.addEventListener('wheel', (e) => {
+            e.preventDefault(); 
+            let targetIdx = parseInt(wheel.dataset.targetIdx);
+            if (isNaN(targetIdx)) targetIdx = Math.round(wheel.scrollTop / itemH);
+            
+            if (e.deltaY > 0) targetIdx++; 
+            else if (e.deltaY < 0) targetIdx--; 
+            
+            if (targetIdx < 0) targetIdx = 0;
+            if (targetIdx > max) targetIdx = max;
+            
+            wheel.dataset.targetIdx = targetIdx;
+            wheel.scrollTo({ top: targetIdx * itemH, behavior: 'smooth' });
+        }, { passive: false });
+
+        setupDragScroll(wheel, max);
+    }
+
+    function updateVisuals(wheel) {
+        const items = wheel.querySelectorAll('.wheel-item');
+        const centerIdx = Math.round(wheel.scrollTop / itemH);
+        items.forEach((item, idx) => {
+            if (idx === centerIdx) {
+                item.style.color = '#4ade80';
+                item.style.transform = 'scale(1.2)';
+            } else if (Math.abs(idx - centerIdx) === 1) {
+                item.style.color = '#a1a1aa';
+                item.style.transform = 'scale(1.0)';
+            } else {
+                item.style.color = '#3f3f46';
+                item.style.transform = 'scale(0.8)';
+            }
+        });
+    }
+
+    function setupDragScroll(wheel, max) {
+        let isDown = false, startY, scrollTop;
+        
+        wheel.addEventListener('mousedown', (e) => {
+            isDown = true;
+            wheel.style.scrollSnapType = 'none'; 
+            startY = e.pageY - wheel.offsetTop;
+            scrollTop = wheel.scrollTop;
+        });
+        
+        const stopDragging = () => {
+            if (isDown) {
+                isDown = false;
+                wheel.style.scrollSnapType = 'y mandatory'; 
+                let targetIdx = Math.round(wheel.scrollTop / itemH);
+                if (targetIdx < 0) targetIdx = 0;
+                if (targetIdx > max) targetIdx = max;
+                
+                wheel.dataset.targetIdx = targetIdx;
+                wheel.scrollTo({ top: targetIdx * itemH, behavior: 'smooth' });
+            }
+        };
+
+        window.addEventListener('mouseup', stopDragging);
+        wheel.addEventListener('mouseleave', stopDragging);
+        
+        wheel.addEventListener('mousemove', (e) => {
+            if(!isDown) return;
+            e.preventDefault();
+            const y = e.pageY - wheel.offsetTop;
+            const walk = (y - startY) * 1.5;
+            wheel.scrollTop = scrollTop - walk;
+        });
+    }
+
+    fillWheel('wheel-m', 99);
+    fillWheel('wheel-s', 59);
+    
+    setTimeout(() => { 
+        updateVisuals(document.getElementById('wheel-m'));
+        updateVisuals(document.getElementById('wheel-s'));
+    }, 200);
+
+    // --- УПРАВЛЕНИЕ ГРОМКОСТЬЮ КОЛЕСИКОМ ---
+    const volInput = document.getElementById('vol');
+    const volumeArea = document.getElementById('volume-area');
+
+    volInput.addEventListener('input', (e) => {
+        document.getElementById('vol-txt').textContent = Math.round(e.target.value * 100) + '%';
+    });
+
+    volumeArea.addEventListener('wheel', (e) => {
+        e.preventDefault(); 
+        let currentVal = parseFloat(volInput.value);
+        let step = parseFloat(volInput.step);
+
+        if (e.deltaY < 0) currentVal += step; 
+        else if (e.deltaY > 0) currentVal -= step; 
+
+        if (currentVal < 0) currentVal = 0;
+        if (currentVal > 1) currentVal = 1;
+
+        volInput.value = currentVal;
+        volInput.dispatchEvent(new Event('input'));
+    }, { passive: false });
+
+
+    // --- ОРИГИНАЛЬНАЯ БЕЗОПАСНАЯ ФУНКЦИЯ ЗВУКОВ (МЯГКИЕ ЧАСТОТЫ) ---
+    function beep(type) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        
+        const v = parseFloat(volInput.value);
+        gain.gain.setValueAtTime(v, audioCtx.currentTime);
+
+        if (type === '1') {
+            // Мягкое округлое пиканье (высокий синус, короткий)
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(650, audioCtx.currentTime);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+        } else if (type === '2') {
+            // Нежный колокольчик (плавный треугольный звук)
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // Нота До
+            osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+        } else if (type === '3') {
+            // Спокойное фортепиано (низкий глубокий тон)
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(329.63, audioCtx.currentTime); // Нота Ми
+            osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+        } else if (type === '4') {
+            // Дзен Пульс (очень мягкая низкая волна)
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(220, audioCtx.currentTime); // Нота Ля
+            osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+        }
+    }
+
+    // Воспроизведение звука при изменении в главном меню
+    document.getElementById('sound').addEventListener('change', (e) => {
+        initAudio();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        beep(e.target.value);
+    });
+
+
+    // --- ЗАПУСК ТАЙМЕРА ---
+    document.getElementById('start').addEventListener('click', () => {
+        initAudio(); 
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        const mins = Math.round(document.getElementById('wheel-m').scrollTop / itemH);
+        const secs = Math.round(document.getElementById('wheel-s').scrollTop / itemH);
+        
+        let total = (mins * 60) + secs;
+        if (total <= 0) return;
+
+        const initialSound = document.getElementById('sound').value;
+
+        const card = document.createElement('div');
+        card.className = 'timer-card';
+        
+        const info = document.createElement('div');
+        info.innerHTML = `<div class="t-time">${mins}:${secs < 10 ? '0'+secs : secs}</div>`;
+        
+        const actions = document.createElement('div');
+        actions.className = 'timer-actions';
+
+        // Компонент переключения звука внутри карточки
+        const soundWrapper = document.createElement('div');
+        soundWrapper.className = 'sound-picker-wrapper';
+
+        const soundBtn = document.createElement('button');
+        soundBtn.className = 'btn-sound-select';
+        soundBtn.textContent = soundIcons[initialSound] || '🎵';
+
+        const localSelect = document.createElement('select');
+        localSelect.className = 'native-sound-select';
+        localSelect.innerHTML = soundOptionsHTML;
+        localSelect.value = initialSound;
+
+        soundWrapper.appendChild(soundBtn);
+        soundWrapper.appendChild(localSelect);
+        
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn-del'; delBtn.textContent = 'X';
+
+        actions.appendChild(soundWrapper); 
+        actions.appendChild(delBtn);
+        card.appendChild(info); 
+        card.appendChild(actions);
+        document.getElementById('list').appendChild(card);
+
+        const timer = setInterval(() => {
+            total--;
+            if (total >= 0) {
+                const m = Math.floor(total / 60);
+                const s = total % 60;
+                info.innerHTML = `<div class="t-time">${m}:${s < 10 ? '0'+s : s}</div>`;
+            }
+            if (total <= 0) {
+                clearInterval(timer);
+                card.style.background = '#1a261a'; 
+                card.style.borderLeftColor = 'var(--accent)';
+                soundWrapper.remove(); 
+                
+                card.dataset.alarm = setInterval(() => { beep(localSelect.value); }, 1500);
+                beep(localSelect.value);
+            }
+        }, 1000);
+
+        // Обработчик изменения звука конкретного таймера
+        localSelect.addEventListener('change', () => {
+            soundBtn.textContent = soundIcons[localSelect.value];
+            initAudio(); 
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            beep(localSelect.value);
+        });
+
+        delBtn.onclick = () => { clearInterval(timer); clearInterval(card.dataset.alarm); card.remove(); };
+    });
+</script>
+</body>
+</html>
